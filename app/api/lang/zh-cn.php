@@ -44,4 +44,5 @@ return [
     'Parameter error'                                                                     => '参数错误!',
     'Token expiration'                                                                    => '登录态过期，请重新登录！',
     'Captcha error'                                                                       => '验证码错误！',
+    'Please click'                                                                        => '请依次点击',
 ];
