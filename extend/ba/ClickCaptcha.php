@@ -127,16 +127,48 @@ class ClickCaptcha
         $imageInfo         = getimagesize($imagePath);
         $textArr['width']  = $imageInfo[0];
         $textArr['height'] = $imageInfo[1];
+        // 需要点选的文字（绘制到图片左上角作为提示，不再通过接口返回明文）
+        $promptSize = 14;
+        $needTexts  = array_column(array_slice($textArr['text'], 0, $this->config['length']), 'text');
+        $prompt     = __('Please click') . ' "' . implode('","', $needTexts) . '"';
+        // 提示文字过宽时逐步缩小字号以适配图片
+        while ($promptSize > 10) {
+            $promptBox   = imagettfbbox($promptSize, 0, $fontPath, $prompt);
+            $promptWidth = $promptBox[2] - $promptBox[0];
+            if ($promptWidth <= $imageInfo[0] - 20) {
+                break;
+            }
+            $promptSize--;
+        }
+        $promptEntry = [
+            'icon'   => false,
+            'text'   => $prompt,
+            'width'  => $promptWidth,
+            'height' => $promptBox[1] - $promptBox[7],
+            'x'      => 10,
+            'y'      => $promptSize + 8,
+        ];
+        // 将提示区域加入碰撞检测，避免验证点被提示文字遮挡
+        $textArr['text'][] = $promptEntry;
         // 随机生成验证点位置
         foreach ($textArr['text'] as &$v) {
+            // 提示占位数据已有固定位置，跳过
+            if (isset($v['x'])) {
+                continue;
+            }
             list($x, $y) = $this->randPosition($textArr['text'], $textArr['width'], $textArr['height'], $v['width'], $v['height'], $v['icon']);
             $v['x'] = $x;
             $v['y'] = $y;
             $text[] = $v['text'];
         }
         unset($v);
+        // 移除提示占位数据
+        array_pop($textArr['text']);
         // 创建图片的实例
         $image = imagecreatefromstring(file_get_contents($imagePath));
+        // 在图片左上角绘制点选提示文字
+        $promptColor = imagecolorallocatealpha($image, 239, 239, 234, 30);
+        imagettftext($image, $promptSize, 0, $promptEntry['x'], $promptEntry['y'], $promptColor, $fontPath, $prompt);
         foreach ($textArr['text'] as $v) {
             if ($v['icon']) {
                 $this->iconCover($image, $v);
@@ -184,6 +216,7 @@ class ClickCaptcha
         return [
             'id'     => $id,
             'text'   => $text,
+            'length' => $this->config['length'],
             'base64' => 'data:' . $imageInfo['mime'] . ';base64,' . base64_encode($content),
             'width'  => $textArr['width'],
             'height' => $textArr['height'],

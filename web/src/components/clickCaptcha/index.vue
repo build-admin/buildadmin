@@ -22,12 +22,6 @@
             <div class="captcha-prompt" v-if="state.tip">
                 {{ state.tip }}
             </div>
-            <div v-else class="captcha-prompt">
-                {{ i18n.global.t('validate.Please click') }}
-                <span v-for="(text, index) in state.captcha.text" :key="index" :class="state.xy.length > index ? 'clicaptcha-clicked' : ''">
-                    {{ text }}
-                </span>
-            </div>
             <div class="captcha-refresh-box">
                 <div class="captcha-refresh-line captcha-refresh-line-l"></div>
                 <i class="fa fa-refresh captcha-refresh-btn" :title="i18n.global.t('Refresh')" @click="load"></i>
@@ -61,7 +55,7 @@ const state: {
     tip: string
     captcha: {
         id: string
-        text: string
+        length: number
         base64: string
         width: number
         height: number
@@ -72,7 +66,7 @@ const state: {
     tip: '',
     captcha: {
         id: '',
-        text: '',
+        length: 0,
         base64: '',
         width: 350,
         height: 200,
@@ -94,9 +88,9 @@ const load = () => {
 }
 
 const onRecord = (event: MouseEvent) => {
-    if (state.xy.length < state.captcha.text.length) {
+    if (state.xy.length < state.captcha.length) {
         state.xy.push(event.offsetX + ',' + event.offsetY)
-        if (state.xy.length == state.captcha.text.length) {
+        if (state.xy.length == state.captcha.length) {
             const captchaInfo = [state.xy.join('-'), (event.target as HTMLImageElement).width, (event.target as HTMLImageElement).height].join(';')
             checkClickCaptcha(props.uuid, captchaInfo, props.unset, props.apiBaseURL)
                 .then(() => {
@@ -181,15 +175,6 @@ load()
         font-size: var(--el-font-size-base);
         text-align: center;
         color: var(--el-color-info);
-        span {
-            margin-left: 10px;
-            font-size: var(--el-font-size-medium);
-            font-weight: bold;
-            color: var(--el-color-error);
-            &.clicaptcha-clicked {
-                color: var(--el-color-primary);
-            }
-        }
     }
     .captcha-refresh-box {
         position: relative;
