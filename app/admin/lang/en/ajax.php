@@ -6,4 +6,5 @@ return [
     'Change terminal config'                                                                        => 'Modify terminal configuration',
     'Clear cache'                                                                                   => 'Clear cache',
     'Data table does not exist'                                                                     => 'Data table does not exist',
+    'pnpm ignored build scripts detected, executing pnpm approve-builds --all and retrying'          => 'pnpm ignored build scripts detected, executing pnpm approve-builds --all and retrying',
 ];

@@ -9,4 +9,5 @@ return [
     'Change terminal config'                                                                        => '修改终端配置',
     'Clear cache'                                                                                   => '清理缓存',
     'Data table does not exist'                                                                     => '数据表不存在~',
+    'pnpm ignored build scripts detected, executing pnpm approve-builds --all and retrying'          => '检测到 pnpm 未授权的依赖构建脚本，自动执行 pnpm approve-builds --all 后重试',
 ];

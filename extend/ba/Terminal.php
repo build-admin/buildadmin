@@ -218,10 +218,54 @@ class Terminal
         }
         $this->output('> ' . $command['command'], false);
 
-        $this->process = proc_open($command['command'], $this->descriptorsPec, $this->pipes, $command['cwd']);
+        $exitCode = $this->runProcess($command['command'], $command['cwd']);
+
+        if ($exitCode !== 0 && $this->isPnpmInstallCommand($command['command']) && $this->isPnpmIgnoredBuildsError()) {
+            $this->output('> ' . __('pnpm ignored build scripts detected, executing pnpm approve-builds --all and retrying'), false);
+            $this->output('> pnpm approve-builds --all', false);
+            $approveExitCode = $this->runProcess('pnpm approve-builds --all', $command['cwd']);
+            if ($approveExitCode === 0) {
+                $this->output('> ' . $command['command'], false);
+                $exitCode = $this->runProcess($command['command'], $command['cwd']);
+            } else {
+                $exitCode = $approveExitCode;
+            }
+        }
+
+        $this->output('exitCode: ' . $exitCode);
+        if ($exitCode === 0) {
+            if ($this->successCallback()) {
+                $this->outputFlag('exec-success');
+            } else {
+                $this->output('Error: Command execution succeeded, but callback execution failed');
+                $this->outputFlag('exec-error');
+            }
+        } else {
+            $this->outputFlag('exec-error');
+        }
+        $this->outputFlag('exec-completed');
+    }
+
+    /**
+     * 执行命令并实时输出，返回命令退出码
+     * @param string $command 完整命令
+     * @param string $cwd     工作目录
+     * @return int
+     * @throws Throwable
+     */
+    protected function runProcess(string $command, string $cwd): int
+    {
+        $this->outputContent  = '';
+        $this->procStatusMark = 1;
+        $this->procStatusData = [];
+        file_put_contents($this->outputFile, '');
+
+        $this->process = proc_open($command, $this->descriptorsPec, $this->pipes, $cwd);
         if (!is_resource($this->process)) {
             $this->execError('Failed to execute', true);
         }
+
+        $exitCode = -1;
         while ($this->getProcStatus()) {
             $contents = file_get_contents($this->outputFile);
             if (strlen($contents) && $this->outputContent != $contents) {
@@ -233,28 +277,44 @@ class Terminal
                 }
             }
 
-            // 输出执行状态信息
             if ($this->procStatusMark === 2) {
-                $this->output('exitCode: ' . $this->procStatusData['exitcode']);
-                if ($this->procStatusData['exitcode'] === 0) {
-                    if ($this->successCallback()) {
-                        $this->outputFlag('exec-success');
-                    } else {
-                        $this->output('Error: Command execution succeeded, but callback execution failed');
-                        $this->outputFlag('exec-error');
-                    }
-                } else {
-                    $this->outputFlag('exec-error');
-                }
+                $exitCode = (int)$this->procStatusData['exitcode'];
             }
 
             usleep(500000);
         }
+
         foreach ($this->pipes as $pipe) {
             fclose($pipe);
         }
         proc_close($this->process);
-        $this->outputFlag('exec-completed');
+        $this->pipes   = [];
+        $this->process = false;
+
+        return $exitCode;
+    }
+
+    /**
+     * 是否为 pnpm 安装命令
+     */
+    protected function isPnpmInstallCommand(string $command): bool
+    {
+        if (!in_array($this->commandKey, ['web-install.pnpm', 'nuxt-install.pnpm'], true)) {
+            return false;
+        }
+        return preg_match('/^pnpm(?:\.cmd|\.exe)?\s+(?:install|i)(?:\s|$)/i', trim($command)) === 1;
+    }
+
+    /**
+     * 命令输出是否包含 pnpm 未授权构建脚本错误
+     */
+    protected function isPnpmIgnoredBuildsError(): bool
+    {
+        if (!is_file($this->outputFile)) {
+            return false;
+        }
+        $output = (string)file_get_contents($this->outputFile);
+        return str_contains($output, 'ERR_PNPM_IGNORED_BUILDS') || str_contains($output, 'Ignored build scripts');
     }
 
     /**
